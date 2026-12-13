@@ -1,0 +1,395 @@
+<!DOCTYPE html>
+<html lang="vi" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Quản Trò Ma Sói — Bảng Điều Hành Tùy Biến</title>
+
+  <!-- Thẻ Meta chuẩn PWA & Trình duyệt di động để mở chế độ toàn màn hình độc lập (standalone) -->
+  <meta name="theme-color" content="#13151c" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Quản Trò Ma Sói" />
+  <meta name="application-name" content="Quản Trò Ma Sói" />
+  <meta name="description" content="Bảng điều hành Quản Trò Ma Sói tùy biến 100%, hỗ trợ gọi đêm từng bước, quản lý người chơi và lưu trữ ngoại tuyến." />
+
+  <!-- Các thẻ link động cho Favicon, Apple Touch Icon và Web App Manifest (sẽ được gán tự động qua JS) -->
+  <link id="dynamic-favicon" rel="icon" type="image/png" />
+  <link id="dynamic-apple-icon" rel="apple-touch-icon" />
+  <link id="dynamic-manifest" rel="manifest" />
+
+  <!-- Nạp Tailwind CSS qua CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Nạp font chữ Inter & Cinzel để tăng sắc thái huyền bí mà vẫn rõ chữ trên màn hình tối -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+
+  <script>
+    // Cấu hình Tailwind với bảng màu Gothic / Werewolf: xám than, đỏ máu, vàng kim
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', 'sans-serif'],
+            display: ['Cinzel', 'Inter', 'serif'],
+          },
+          colors: {
+            obsidian: '#0b0c10',
+            charcoal: '#13151c',
+            slatecard: '#1a1d27',
+            elevated: '#232735',
+            blood: '#991b1b',
+            crimson: '#dc2626',
+            gold: '#eab308',
+            amberlight: '#facc15',
+          },
+        },
+      },
+    };
+  </script>
+
+  <style>
+    /* Tùy chỉnh thanh cuộn và hiệu ứng chuyển tiếp mượt mà */
+    body {
+      background-color: #0b0c10;
+      color: #f3f4f6;
+      font-family: 'Inter', system-ui, sans-serif;
+      overflow-x: hidden;
+    }
+
+    .gothic-title {
+      font-family: 'Cinzel', 'Inter', serif;
+    }
+
+    /* Viền phát sáng nhẹ kiểu ánh trăng / máu */
+    .moon-border {
+      border: 1px solid rgba(234, 179, 8, 0.22);
+      box-shadow: 0 10px 30px -10px rgba(0, 0, 0, 0.85);
+    }
+
+    .blood-glow {
+      box-shadow: 0 0 24px rgba(220, 38, 38, 0.22);
+    }
+
+    /* Thanh cuộn gọn gàng trên thiết bị di động */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #13151c;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #33384b;
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #4b536e;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col bg-obsidian text-gray-100 selection:bg-crimson/40 selection:text-amberlight">
+
+  <!-- THANH ĐIỀU HƯỚNG TRÊN CÙNG -->
+  <header class="sticky top-0 z-30 bg-charcoal/95 backdrop-blur border-b border-gray-800/90 px-3 sm:px-6 py-3">
+    <div class="max-w-7xl mx-auto flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
+      <!-- Tên ứng dụng & Trạng thái Đêm/Ngày hiện tại -->
+      <div class="flex items-center justify-between gap-3">
+        <div class="flex items-center gap-2.5">
+          <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-crimson/30 to-charcoal border border-crimson/50 flex items-center justify-center text-xl blood-glow">
+            🐺
+          </div>
+          <div>
+            <h1 class="gothic-title text-base sm:text-lg font-bold tracking-wide text-amberlight leading-tight">
+              QUẢN TRÒ MA SÓI
+            </h1>
+            <p id="phaseBadgeText" class="text-xs text-gray-400">
+              Đang tải dữ liệu ván đấu...
+            </p>
+          </div>
+        </div>
+
+        <!-- Bộ đếm sống/chết nhanh trên mobile -->
+        <div id="headerAliveSummary" class="flex lg:hidden items-center gap-2 text-xs font-medium bg-slatecard px-3 py-1.5 rounded-xl border border-gray-800">
+          <!-- Render bằng JS -->
+        </div>
+      </div>
+
+      <!-- Các nút điều khiển nhanh toàn cục -->
+      <div class="flex flex-wrap items-center gap-2">
+        <!-- Nút cài đặt lối tắt PWA gọn nhẹ (chỉ hiện khi trình duyệt kích hoạt beforeinstallprompt) -->
+        <button id="btnInstallPwa" type="button" onclick="triggerPwaInstall()"
+          class="hidden px-3 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-amber-500/20 hover:bg-amber-500/30 active:scale-[0.99] text-amberlight border border-gold/50 transition flex items-center gap-1.5">
+          <span>📲</span>
+          <span>Cài đặt lối tắt</span>
+        </button>
+
+        <button id="btnQuickNextPhase" type="button" onclick="toggleDayNightPhase()"
+          class="px-3 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-gradient-to-r from-blood to-crimson hover:brightness-110 active:scale-[0.99] text-white border border-red-400/30 transition flex items-center gap-1.5">
+          <span id="btnPhaseIcon">🌙</span>
+          <span id="btnPhaseLabel">Sang Đêm / Ngày</span>
+        </button>
+
+        <button type="button" onclick="openNewRoundModal()"
+          class="px-3 py-2 rounded-xl text-xs sm:text-sm font-medium bg-elevated hover:bg-gray-700/80 text-amberlight border border-gold/30 transition flex items-center gap-1.5">
+          <span>🔄</span>
+          <span>Ván mới</span>
+        </button>
+
+        <button type="button" onclick="exportGameData()"
+          class="px-3 py-2 rounded-xl text-xs sm:text-sm font-medium bg-elevated hover:bg-gray-700/80 text-gray-200 border border-gray-700 transition flex items-center gap-1.5">
+          <span>📤</span>
+          <span>Xuất JSON</span>
+        </button>
+
+        <label class="px-3 py-2 rounded-xl text-xs sm:text-sm font-medium bg-elevated hover:bg-gray-700/80 text-gray-200 border border-gray-700 transition flex items-center gap-1.5 cursor-pointer">
+          <span>📥</span>
+          <span>Nhập JSON</span>
+          <input id="importJsonInput" type="file" accept=".json,application/json" class="hidden" onchange="handleImportJson(event)" />
+        </label>
+      </div>
+    </div>
+  </header>
+
+  <!-- THANH TAB CHÍNH -->
+  <nav class="bg-charcoal border-b border-gray-800/80 px-3 sm:px-6">
+    <div class="max-w-7xl mx-auto flex overflow-x-auto gap-2 py-2">
+      <button id="tab-night" type="button" onclick="switchTab('night')"
+        class="tab-btn shrink-0 px-4 py-2.5 rounded-xl text-sm font-semibold transition flex items-center gap-2 bg-crimson/20 text-amberlight border border-gold/40">
+        <span>🌙</span>
+        <span>Điều Khiển Đêm</span>
+      </button>
+
+      <button id="tab-players" type="button" onclick="switchTab('players')"
+        class="tab-btn shrink-0 px-4 py-2.5 rounded-xl text-sm font-semibold transition flex items-center gap-2 bg-slatecard text-gray-300 hover:bg-elevated border border-gray-800">
+        <span>👥</span>
+        <span>Người Chơi & Trạng Thái</span>
+      </button>
+
+      <button id="tab-roles" type="button" onclick="switchTab('roles')"
+        class="tab-btn shrink-0 px-4 py-2.5 rounded-xl text-sm font-semibold transition flex items-center gap-2 bg-slatecard text-gray-300 hover:bg-elevated border border-gray-800">
+        <span>🃏</span>
+        <span>Kho Chức Năng & Thứ Tự</span>
+      </button>
+
+      <button id="tab-log" type="button" onclick="switchTab('log')"
+        class="tab-btn shrink-0 px-4 py-2.5 rounded-xl text-sm font-semibold transition flex items-center gap-2 bg-slatecard text-gray-300 hover:bg-elevated border border-gray-800">
+        <span>📜</span>
+        <span>Nhật Ký & Đồng Hồ</span>
+      </button>
+    </div>
+  </nav>
+
+  <!-- KHU VỰC THÔNG BÁO NỘI BỘ (THAY THẾ ALERT / CONFIRM) -->
+  <div id="toastBanner" class="fixed bottom-4 right-4 z-50 max-w-sm hidden">
+    <div id="toastInner" class="px-4 py-3 rounded-2xl bg-elevated border border-gold/50 text-sm text-gray-100 shadow-2xl flex items-center justify-between gap-3">
+      <span id="toastMessage"></span>
+      <button type="button" onclick="hideToast()" class="text-gray-400 hover:text-white font-bold px-1">✕</button>
+    </div>
+  </div>
+
+  <!-- NỘI DUNG CHÍNH -->
+  <main class="flex-1 max-w-7xl w-full mx-auto px-3 sm:px-6 py-4 sm:py-6 space-y-6">
+
+    <!-- BẢNG THỐNG KÊ NHANH CÁC PHE & TRẠNG THÁI (HIỂN THỊ TRÊN DESKTOP / MỌI TAB) -->
+    <section id="statsStrip" class="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-6 gap-2.5 sm:gap-3">
+      <!-- Render tự động bằng JS -->
+    </section>
+
+    <!-- ========================================================= -->
+    <!-- TAB 1: ĐIỀU KHIỂN THỨ TỰ KÊU BAN ĐÊM (STEP-BY-STEP)      -->
+    <!-- ========================================================= -->
+    <section id="panel-night" class="tab-panel space-y-5">
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+        <!-- Cột trái: Bộ điều khiển từng bước gọi đêm -->
+        <div class="lg:col-span-7 space-y-4">
+          <div class="bg-slatecard rounded-2xl p-4 sm:p-6 moon-border space-y-4">
+            <div class="flex flex-wrap items-center justify-between gap-2 border-b border-gray-800 pb-3">
+              <div>
+                <span id="nightStepCounter" class="text-xs font-bold uppercase tracking-wider text-amberlight">
+                  BƯỚC 0 / 0
+                </span>
+                <h2 id="currentCallRoleName" class="gothic-title text-xl sm:text-2xl font-bold text-white mt-0.5">
+                  Chưa có chức năng gọi đêm
+                </h2>
+              </div>
+
+              <div class="flex items-center gap-2">
+                <span id="currentCallFactionBadge" class="px-3 py-1 rounded-full text-xs font-semibold bg-elevated text-gray-200 border border-gray-700">
+                  —
+                </span>
+              </div>
+            </div>
+
+            <!-- Danh sách những người đang giữ chức năng này -->
+            <div class="bg-charcoal/90 rounded-2xl p-3.5 sm:p-4 border border-gray-800">
+              <div class="flex items-center justify-between gap-2 mb-2">
+                <span class="text-xs font-semibold uppercase tracking-wide text-gray-400">
+                  Người giữ chức năng này (Quản trò nhìn nhanh):
+                </span>
+                <span id="holdersCountLabel" class="text-xs text-amberlight font-medium"></span>
+              </div>
+              <div id="currentRoleHoldersList" class="flex flex-wrap gap-2">
+                <!-- Render bằng JS -->
+              </div>
+            </div>
+
+            <!-- Lời thoại / kịch bản gọi đêm (có thể sửa trực tiếp) -->
+            <div class="space-y-1.5">
+              <div class="flex items-center justify-between">
+                <label for="activeStepScriptInput" class="text-xs font-semibold uppercase tracking-wide text-amberlight">
+                  🎙️ Lời nhắc kịch bản gọi đêm (chỉnh sửa lưu ngay):
+                </label>
+                <span class="text-[11px] text-gray-500">Tự lưu vào chức năng</span>
+              </div>
+              <textarea id="activeStepScriptInput" rows="3"
+                oninput="updateCurrentRoleScript(this.value)"
+                placeholder="Ví dụ: Chức năng này mở mắt, chỉ tay chọn mục tiêu... Sau đó nhắm mắt."
+                class="w-full rounded-xl bg-charcoal border border-gray-700/90 focus:border-gold focus:outline-none p-3 text-sm sm:text-base text-gray-100 leading-relaxed"></textarea>
+            </div>
+
+            <!-- Mô tả hiệu ứng / luật lá bài lạ -->
+            <div class="bg-obsidian/70 rounded-xl p-3 border border-gray-800/80">
+              <div class="text-[11px] font-semibold uppercase tracking-wide text-gray-400 mb-1">
+                📜 Luật / hiệu ứng chức năng:
+              </div>
+              <p id="currentRoleEffectText" class="text-xs sm:text-sm text-gray-300 whitespace-pre-line">
+                Chưa chọn chức năng.
+              </p>
+            </div>
+
+            <!-- Ô ghi chú nhanh diễn biến ngay tại bước này -->
+            <div class="space-y-1.5">
+              <label for="stepQuickNoteInput" class="text-xs font-semibold uppercase tracking-wide text-red-400">
+                ✍️ Ghi chú nhanh hành động đêm nay (ai cắn ai, ai soi ai, ai cứu/giết...):
+              </label>
+              <div class="flex flex-col sm:flex-row gap-2">
+                <input id="stepQuickNoteInput" type="text"
+                  onkeydown="if(event.key === 'Enter'){ saveStepQuickNote(); }"
+                  placeholder="Ví dụ: Sói thống nhất cắn Minh; Tiên tri soi Lan (Sói)..."
+                  class="flex-1 rounded-xl bg-charcoal border border-gray-700 focus:border-crimson focus:outline-none px-3.5 py-2.5 text-sm text-gray-100" />
+                <button type="button" onclick="saveStepQuickNote()"
+                  class="px-4 py-2.5 rounded-xl bg-elevated hover:bg-gray-700 text-amberlight text-sm font-semibold border border-gold/30 transition shrink-0">
+                  Lưu ghi chú bước
+                </button>
+              </div>
+              <p id="savedStepNotePreview" class="text-xs text-gray-400 italic min-h-[18px]"></p>
+            </div>
+
+            <!-- Cụm nút điều hướng từng bước -->
+            <div class="pt-2 flex flex-wrap items-center justify-between gap-2.5 border-t border-gray-800">
+              <button type="button" onclick="prevNightStep()"
+                class="px-4 py-3 rounded-xl bg-elevated hover:bg-gray-700 active:scale-[0.99] text-gray-200 text-sm font-semibold border border-gray-700 transition flex items-center gap-1.5">
+                <span>⬅️</span>
+                <span>Bước trước</span>
+              </button>
+
+              <div class="flex flex-wrap items-center gap-2">
+                <button type="button" onclick="completeNightAndStartDay()"
+                  class="px-4 py-3 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 text-amberlight text-sm font-semibold border border-gold/40 transition flex items-center gap-1.5">
+                  <span>☀️</span>
+                  <span>Kết thúc đêm → Sang Ngày</span>
+                </button>
+
+                <button type="button" onclick="nextNightStep()"
+                  class="px-5 py-3 rounded-xl bg-gradient-to-r from-blood to-crimson hover:brightness-110 active:scale-[0.99] text-white text-sm font-bold border border-red-400/30 shadow-lg transition flex items-center gap-1.5">
+                  <span>Bước tiếp theo</span>
+                  <span>➡️</span>
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Cột phải: Danh sách thứ tự gọi đêm & Bật/tắt nhanh từng chức năng trong đêm nay -->
+        <div class="lg:col-span-5 space-y-4">
+          <div class="bg-slatecard rounded-2xl p-4 sm:p-5 moon-border space-y-3">
+            <div class="flex items-center justify-between gap-2">
+              <div>
+                <h3 class="text-base font-bold text-amberlight">📋 Thứ Tự Kêu Đêm Nay</h3>
+                <p class="text-xs text-gray-400">Bấm vào bước để nhảy tới, hoặc bật/tắt gọi trong đêm này</p>
+              </div>
+              <button type="button" onclick="switchTab('roles')"
+                class="text-xs px-2.5 py-1.5 rounded-lg bg-elevated hover:bg-gray-700 text-gray-200 border border-gray-700">
+                Sắp xếp thứ tự
+              </button>
+            </div>
+
+            <div id="nightSequenceQueueList" class="space-y-2 max-h-[520px] overflow-y-auto pr-1">
+              <!-- Render bằng JS -->
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ========================================================= -->
+    <!-- TAB 2: DANH SÁCH NGƯỜI CHƠI & TRẠNG THÁI                  -->
+    <!-- ========================================================= -->
+    <section id="panel-players" class="tab-panel hidden space-y-5">
+      <!-- Form thêm người chơi mới -->
+      <div class="bg-slatecard rounded-2xl p-4 sm:p-5 moon-border">
+        <h2 class="text-base sm:text-lg font-bold text-amberlight mb-3">➕ Thêm Người Chơi Vào Ván</h2>
+        <div class="grid grid-cols-1 sm:grid-cols-12 gap-3">
+          <div class="sm:col-span-4">
+            <label for="newPlayerName" class="block text-xs text-gray-400 mb-1">Tên người chơi *</label>
+            <input id="newPlayerName" type="text"
+              onkeydown="if(event.key === 'Enter'){ addPlayer(); }"
+              placeholder="Ví dụ: Nam, Linh, Quân..."
+              class="w-full rounded-xl bg-charcoal border border-gray-700 focus:border-gold focus:outline-none px-3.5 py-2.5 text-sm text-white" />
+          </div>
+
+          <div class="sm:col-span-4">
+            <label for="newPlayerRoleSelect" class="block text-xs text-gray-400 mb-1">Gán chức năng chính (có thể gán thêm sau)</label>
+            <select id="newPlayerRoleSelect"
+              class="w-full rounded-xl bg-charcoal border border-gray-700 focus:border-gold focus:outline-none px-3.5 py-2.5 text-sm text-white">
+              <!-- Render bằng JS -->
+            </select>
+          </div>
+
+          <div class="sm:col-span-4">
+            <label for="newPlayerNote" class="block text-xs text-gray-400 mb-1">Ghi chú riêng ban đầu</label>
+            <input id="newPlayerNote" type="text"
+              onkeydown="if(event.key === 'Enter'){ addPlayer(); }"
+              placeholder="Ví dụ: Đang giữ lá bài lạ..."
+              class="w-full rounded-xl bg-charcoal border border-gray-700 focus:border-gold focus:outline-none px-3.5 py-2.5 text-sm text-white" />
+          </div>
+        </div>
+
+        <div class="mt-3 flex flex-wrap items-center justify-between gap-2">
+          <p class="text-xs text-gray-400">
+            Mẹo: Một người chơi có thể giữ <strong>nhiều chức năng</strong> cùng lúc (ví dụ: vừa là chức năng lạ, vừa bị nguyền...).
+          </p>
+          <button type="button" onclick="addPlayer()"
+            class="px-5 py-2.5 rounded-xl bg-gradient-to-r from-blood to-crimson hover:brightness-110 text-white text-sm font-semibold border border-red-400/30 transition">
+            + Thêm người chơi
+          </button>
+        </div>
+      </div>
+
+      <!-- Bộ lọc nhanh danh sách người chơi -->
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div id="playerFilterButtons" class="flex flex-wrap gap-2">
+          <button type="button" data-filter="all" onclick="setPlayerFilter('all')"
+            class="player-filter-btn px-3 py-1.5 rounded-xl text-xs font-semibold bg-crimson/25 text-amberlight border border-gold/40">
+            Tất cả
+          </button>
+          <button type="button" data-filter="alive" onclick="setPlayerFilter('alive')"
+            class="player-filter-btn px-3 py-1.5 rounded-xl text-xs font-semibold bg-slatecard text-gray-300 border border-gray-800 hover:bg-elevated">
+            Đang sống
+          </button>
+          <button type="button" data-filter="dead" onclick="setPlayerFilter('dead')"
+            class="player-filter-btn px-3 py-1.5 rounded-xl text-xs font-semibold bg-slatecard text-gray-300 border border-gray-800 hover:bg-elevated">
+            Đã chết
+          </button>
+          <button type="button" data-filter="special_status" onclick="setPlayerFilter('special_status')"
+            class="player-filter-btn px-3 py-1.5 rounded-xl text-xs font-semibold bg-slatecard text-gray-300 border border-gray-800 hover:bg-elevated">
+            Có trạng thái đặc biệt
+          </button>
+        </div>
+
+        <input id="playerSearchInput" type="text" oninput="renderPlayersList()"
+          placeholder="🔍 Tìm tên ngườ
